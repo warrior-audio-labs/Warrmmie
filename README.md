@@ -1,10 +1,6 @@
 # warrmmie
 
-<!-- OWNER DESCRIPTION TEXT GOES HERE: the module owner will type/paste the
-     description of what this module is. The agent replaces this comment block
-     with that verbatim text. Everything below is written by the agent. -->
-
-_Placeholder — module description to be supplied by the owner._
+This is warrmmie A modular plugin for VCV Rack. Digidream drums has a particularly unique final compression and saturation stage. I wanted to make use of it in other places, and this is the module that allows me to do that. It is called warrmmie. A combination of a saturator and a compressor Insert it anywhere into your rack to make everything sound big and warm. It was vibe coded with AI, open code specifically. I am not a software developer and I do not claim to be. If you are a user, then feel free to enjoy this plugin and submit any bug reports or errors you may find. If you are a developer and feel that you can make a meaningful improvement or contribution to this project, then please submit your contributions for review.
 
 An accessible stereo saturation and compressor output stage module for VCV
 Rack, built RackAccess-first. Three parallel stereo paths — compressor only,
