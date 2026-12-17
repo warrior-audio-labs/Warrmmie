@@ -9,6 +9,7 @@ struct Warrmmie : Module {
 		SATURATION_PARAM,
 		COMPRESSOR_PARAM,
 		OUTPUT_LEVEL_PARAM,
+		BYPASS_PARAM,
 		PARAMS_LEN
 	};
 	enum InputId {
@@ -43,6 +44,7 @@ struct Warrmmie : Module {
 		configParam(SATURATION_PARAM, 0.f, 1.f, 0.f, "Saturation", "%", 0.f, 100.f);
 		configParam(COMPRESSOR_PARAM, 0.f, 1.f, 0.f, "Compressor", "%", 0.f, 100.f);
 		configParam<LevelDbQuantity>(OUTPUT_LEVEL_PARAM, -60.f, 24.f, 0.f, "Output level", " dB");
+		configSwitch(BYPASS_PARAM, 0.f, 1.f, 0.f, "Bypass", {"Off", "On"});
 
 		configInput(COMPRESSOR_LEFT_INPUT, "Compressor input left (mono)");
 		configInput(COMPRESSOR_RIGHT_INPUT, "Compressor input right");
@@ -129,29 +131,45 @@ struct Warrmmie : Module {
 		float sat = params[SATURATION_PARAM].getValue();
 		float comp = params[COMPRESSOR_PARAM].getValue();
 		float outGain = dbToGain(params[OUTPUT_LEVEL_PARAM].getValue());
+		bool bypass = params[BYPASS_PARAM].getValue() > 0.5f;
 
 		// Saturation-only path
 		float satL = 0.f, satR = 0.f;
 		readStereo(inputs[SATURATION_LEFT_INPUT], inputs[SATURATION_RIGHT_INPUT], satL, satR);
-		satL *= inGain; satR *= inGain;
-		outputs[SATURATION_LEFT_OUTPUT].setVoltage(clampf(processSaturation(satL, sat) * outGain, -10.f, 10.f));
-		outputs[SATURATION_RIGHT_OUTPUT].setVoltage(clampf(processSaturation(satR, sat) * outGain, -10.f, 10.f));
+		if (bypass) {
+			outputs[SATURATION_LEFT_OUTPUT].setVoltage(clampf(satL, -10.f, 10.f));
+			outputs[SATURATION_RIGHT_OUTPUT].setVoltage(clampf(satR, -10.f, 10.f));
+		} else {
+			satL *= inGain; satR *= inGain;
+			outputs[SATURATION_LEFT_OUTPUT].setVoltage(clampf(processSaturation(satL, sat) * outGain, -10.f, 10.f));
+			outputs[SATURATION_RIGHT_OUTPUT].setVoltage(clampf(processSaturation(satR, sat) * outGain, -10.f, 10.f));
+		}
 
 		// Compressor-only path
 		float compL = 0.f, compR = 0.f;
 		readStereo(inputs[COMPRESSOR_LEFT_INPUT], inputs[COMPRESSOR_RIGHT_INPUT], compL, compR);
-		compL *= inGain; compR *= inGain;
-		outputs[COMPRESSOR_LEFT_OUTPUT].setVoltage(clampf(processCompressor(compL, comp) * outGain, -10.f, 10.f));
-		outputs[COMPRESSOR_RIGHT_OUTPUT].setVoltage(clampf(processCompressor(compR, comp) * outGain, -10.f, 10.f));
+		if (bypass) {
+			outputs[COMPRESSOR_LEFT_OUTPUT].setVoltage(clampf(compL, -10.f, 10.f));
+			outputs[COMPRESSOR_RIGHT_OUTPUT].setVoltage(clampf(compR, -10.f, 10.f));
+		} else {
+			compL *= inGain; compR *= inGain;
+			outputs[COMPRESSOR_LEFT_OUTPUT].setVoltage(clampf(processCompressor(compL, comp) * outGain, -10.f, 10.f));
+			outputs[COMPRESSOR_RIGHT_OUTPUT].setVoltage(clampf(processCompressor(compR, comp) * outGain, -10.f, 10.f));
+		}
 
 		// Both stages path: Saturation then Compressor
 		float bothL = 0.f, bothR = 0.f;
 		readStereo(inputs[BOTH_LEFT_INPUT], inputs[BOTH_RIGHT_INPUT], bothL, bothR);
-		bothL *= inGain; bothR *= inGain;
-		bothL = processCompressor(processSaturation(bothL, sat), comp) * outGain;
-		bothR = processCompressor(processSaturation(bothR, sat), comp) * outGain;
-		outputs[BOTH_LEFT_OUTPUT].setVoltage(clampf(bothL, -10.f, 10.f));
-		outputs[BOTH_RIGHT_OUTPUT].setVoltage(clampf(bothR, -10.f, 10.f));
+		if (bypass) {
+			outputs[BOTH_LEFT_OUTPUT].setVoltage(clampf(bothL, -10.f, 10.f));
+			outputs[BOTH_RIGHT_OUTPUT].setVoltage(clampf(bothR, -10.f, 10.f));
+		} else {
+			bothL *= inGain; bothR *= inGain;
+			bothL = processCompressor(processSaturation(bothL, sat), comp) * outGain;
+			bothR = processCompressor(processSaturation(bothR, sat), comp) * outGain;
+			outputs[BOTH_LEFT_OUTPUT].setVoltage(clampf(bothL, -10.f, 10.f));
+			outputs[BOTH_RIGHT_OUTPUT].setVoltage(clampf(bothR, -10.f, 10.f));
+		}
 	}
 };
 
@@ -166,6 +184,7 @@ struct WarrmmieWidget : ModuleWidget {
 			m->params[Warrmmie::SATURATION_PARAM].setValue(0.f);
 			m->params[Warrmmie::COMPRESSOR_PARAM].setValue(0.f);
 			m->params[Warrmmie::OUTPUT_LEVEL_PARAM].setValue(0.f);
+			m->params[Warrmmie::BYPASS_PARAM].setValue(0.f);
 		}));
 	}
 
@@ -186,6 +205,7 @@ struct WarrmmieWidget : ModuleWidget {
 		addParam(createParamCentered<RoundBlackKnob>(Vec(col2, 45.f), module, Warrmmie::SATURATION_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(Vec(col1, 75.f), module, Warrmmie::COMPRESSOR_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(Vec(col2, 75.f), module, Warrmmie::OUTPUT_LEVEL_PARAM));
+		addParam(createParamCentered<CKSS>(Vec(45.f, 340.f), module, Warrmmie::BYPASS_PARAM));
 
 		// Inputs (contiguous group)
 		addInput(createInputCentered<PJ301MPort>(Vec(col1, 100.f), module, Warrmmie::SATURATION_LEFT_INPUT));
